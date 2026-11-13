@@ -1474,13 +1474,13 @@ internal sealed partial class MainWindow
     /// Moves the answer into History. A complete answer (<paramref name="speak"/>) is also
     /// spoken, unless Live has the focus: there it was already heard while it was written.
     /// </summary>
-    private void FlushTurn(bool speak = false)
+    private void FlushTurn(bool speak = false, bool bell = true)
     {
         if (_turnText.Length == 0) return;
         string text = _turnText.ToString();
         AddEntry(_settings.AssistantName, text);
         _turnText.Clear();
-        if (speak) { PlayBell(); FlashTaskbar(); }
+        if (speak) { if (bell) PlayBell(); FlashTaskbar(); }
         if (speak && _settings.SpeakReplies && Win32.GetFocus() != _live && WindowActive) _speech.Speak(text, false);
     }
 
@@ -1496,7 +1496,7 @@ internal sealed partial class MainWindow
         UpdateTypingSound();
 
         if (_turnText.Length == 0 && !r.IsError && r.Text.Length > 0) _turnText.Append(r.Text);
-        FlushTurn(speak: !wasStopping);
+        FlushTurn(speak: !wasStopping, bell: !r.UsageLimit); // at the limit the crash plays instead
 
         if (r.Denials.Count > 0)
             AddEntry(_loc["role.system"], string.Join(Environment.NewLine, r.Denials.Select(d => _loc.Format("history.denied", d))));
@@ -1626,6 +1626,7 @@ internal sealed partial class MainWindow
     private void OnUsageLimit(ResultInfo r)
     {
         _lastLimit = r;
+        PlayLimit();
         AddEntry(_loc["role.system"], _loc.Format("history.limit", r.Text));
         if (ResumeChecked) ScheduleResume(r);
         else SetLive(_loc["live.limitNoResume"]);

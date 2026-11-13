@@ -21,7 +21,8 @@ internal sealed partial class MainWindow
     private static bool s_settingsClassRegistered;
 
     private const int IdOk = 1, IdCancel = 2, IdApply = 2003, IdTab = 2004;
-    private const int IdChangeRoot = 2010, IdListenSend = 2011, IdListenBell = 2012, IdListenTyping = 2013, IdEditProject = 2014;
+    private const int IdChangeRoot = 2010, IdListenSend = 2011, IdListenBell = 2012, IdListenTyping = 2013, IdEditProject = 2014,
+        IdListenLimit = 2015, IdListenQuestion = 2016;
     private const int PageCount = 3;
 
     private IntPtr _dlg, _tab;
@@ -30,6 +31,7 @@ internal sealed partial class MainWindow
     private string? _diskPersonal, _diskChat; // the files as they were when the dialog opened; null = missing
     private IntPtr _cbLang, _cbTheme, _cbFont, _chkSpeakSent, _chkSpeakReplies, _chkResume, _chkUpdates, _cbHandoff, _edRoot;
     private IntPtr _chkSend, _chkBell, _chkTyping, _cbDevice, _chkKeepAwake, _cbVolSend, _cbVolBell, _cbVolTyping;
+    private IntPtr _chkLimit, _chkQuestion, _cbVolLimit, _cbVolQuestion;
     private string? _dlgRoot;
     private List<string> _dlgDevices = new();
     private bool _dlgClose;
@@ -157,6 +159,14 @@ internal sealed partial class MainWindow
         DlgChild("BUTTON", _loc["set.listenTyping"], button, 0, IdListenTyping, s);
         DlgChild("STATIC", _loc["set.volumeTyping"], label, 0, 0, s);
         _cbVolTyping = DlgChild("COMBOBOX", "", combo, 0, 0, s);
+        _chkLimit = DlgChild("BUTTON", _loc["set.soundLimit"], check, 0, 0, s);
+        DlgChild("BUTTON", _loc["set.listenLimit"], button, 0, IdListenLimit, s);
+        DlgChild("STATIC", _loc["set.volumeLimit"], label, 0, 0, s);
+        _cbVolLimit = DlgChild("COMBOBOX", "", combo, 0, 0, s);
+        _chkQuestion = DlgChild("BUTTON", _loc["set.soundQuestion"], check, 0, 0, s);
+        DlgChild("BUTTON", _loc["set.listenQuestion"], button, 0, IdListenQuestion, s);
+        DlgChild("STATIC", _loc["set.volumeQuestion"], label, 0, 0, s);
+        _cbVolQuestion = DlgChild("COMBOBOX", "", combo, 0, 0, s);
         _chkSpeakSent = DlgChild("BUTTON", NoAmp(_loc["menu.speech.sent"]), check, 0, 0, s);
         _chkSpeakReplies = DlgChild("BUTTON", NoAmp(_loc["menu.speech.replies"]), check, 0, 0, s);
         DlgChild("STATIC", _loc["set.device"], label, 0, 0, s);
@@ -206,12 +216,29 @@ internal sealed partial class MainWindow
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n);
+    private static string ClassOf(IntPtr h) { var s = new System.Text.StringBuilder(32); GetClassNameW(h, s, 32); return s.ToString(); }
     [DllImport("user32.dll")] private static extern IntPtr GetWindowLongPtrW(IntPtr h, int index);
 
+    /// <summary>Lays out the pages; when the dialog would be taller than the screen's work area
+    /// (large text), it tries again with tighter rows, and in the end keeps it on the screen.</summary>
     private void LayoutSettings()
     {
+        IntPtr mon = Win32.MonitorFromWindow(_dlg, Win32.MONITOR_DEFAULTTONEAREST);
+        var mi = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
+        Win32.GetMonitorInfoW(mon, ref mi);
+        RECT work = mi.rcWork;
+        LayoutSettings(compact: false);
+        Win32.GetWindowRect(_dlg, out RECT wr);
+        if (wr.Height > work.Height) { LayoutSettings(compact: true); Win32.GetWindowRect(_dlg, out wr); }
+        int y = Math.Max(work.Top, Math.Min(wr.Top, work.Bottom - wr.Height));
+        if (y != wr.Top) Win32.SetWindowPos(_dlg, IntPtr.Zero, wr.Left, y, 0, 0, 0x0001 | 0x0004 | 0x0010 /* NOSIZE|NOZORDER|NOACTIVATE */);
+    }
+
+    private void LayoutSettings(bool compact)
+    {
         Win32.GetClientRect(_dlg, out RECT rc);
-        int pad = S(10), gap = S(6), lineH = Measure("Ag").cy, rowH = lineH + S(12), labelH = lineH + S(2);
+        int lineH = Measure("Ag").cy;
+        int pad = S(10), gap = compact ? S(1) : S(6), rowH = lineH + (compact ? S(5) : S(12)), labelH = lineH + S(2);
         int innerW = rc.Width - 2 * pad;
         Move(_tab, pad, pad, innerW, lineH + S(14));
         int top = pad + lineH + S(14) + gap * 2;
@@ -227,15 +254,25 @@ internal sealed partial class MainWindow
                 GetClassNameW(c, cls, 32);
                 string k = cls.ToString();
                 int id = (int)GetDlgCtrlID(c);
+                // A label with a drop-down list shares its row (2026-11-13, five sounds no longer fitted
+                // on the screen). The order of the controls, and so their names, stays the same.
+                if (k == "Static" && i + 1 < page.Count && ClassOf(page[i + 1]) == "ComboBox")
+                {
+                    int lw = innerW * 2 / 5;
+                    Move(c, pad, y + (rowH - labelH) / 2, lw - gap, labelH);
+                    Move(page[i + 1], pad + lw, y, innerW - lw, rowH + S(200));
+                    y += rowH + gap; i++;
+                    continue;
+                }
                 if (k == "Static") { Move(c, pad, y, innerW, labelH); y += labelH; continue; }
-                bool listen = id is IdListenSend or IdListenBell or IdListenTyping;
+                bool listen = id is IdListenSend or IdListenBell or IdListenTyping or IdListenLimit or IdListenQuestion;
                 bool change = id == IdChangeRoot;
                 if (listen || change) continue; // placed next to the control before them
                 int btnW = Math.Max(S(110), Measure(_loc["set.listenBell"]).cx + S(24));
-                bool hasButton = i + 1 < page.Count && (int)GetDlgCtrlID(page[i + 1]) is IdListenSend or IdListenBell or IdListenTyping or IdChangeRoot;
+                bool hasButton = i + 1 < page.Count && (int)GetDlgCtrlID(page[i + 1]) is IdListenSend or IdListenBell or IdListenTyping or IdListenLimit or IdListenQuestion or IdChangeRoot;
                 int w = hasButton ? innerW - btnW - gap : innerW;
                 bool multiLine = k == "Edit" && ((long)GetWindowLongPtrW(c, -16) & Win32.ES_MULTILINE) != 0;
-                int h = multiLine ? lineH * 9 + S(8) : rowH;
+                int h = multiLine ? lineH * (compact ? 6 : 9) + S(8) : rowH;
                 Move(c, pad, y, w, k == "ComboBox" ? rowH + S(200) : h);
                 if (hasButton) Move(page[i + 1], pad + w + gap, y, btnW, rowH);
                 y += h + gap;
@@ -314,6 +351,10 @@ internal sealed partial class MainWindow
         FillVolume(_cbVolSend, _settings.SoundSendVolume);
         FillVolume(_cbVolBell, _settings.SoundBellVolume);
         FillVolume(_cbVolTyping, _settings.SoundTypingVolume);
+        Check(_chkLimit, _settings.SoundLimit);
+        Check(_chkQuestion, _settings.SoundQuestion);
+        FillVolume(_cbVolLimit, _settings.SoundLimitVolume);
+        FillVolume(_cbVolQuestion, _settings.SoundQuestionVolume);
         _dlgDevices = AudioEngine.Devices().Select(d => d.Name).ToList();
         int di = string.IsNullOrEmpty(_settings.AudioDevice) ? 0 : 1 + _dlgDevices.IndexOf(_settings.AudioDevice!);
         Fill(_cbDevice, new[] { _loc["set.device.default"] }.Concat(_dlgDevices), Math.Max(0, di));
@@ -360,6 +401,10 @@ internal sealed partial class MainWindow
         _settings.SoundSendVolume = VolumeOf(_cbVolSend); Save("soundSendVolume", _settings.SoundSendVolume);
         _settings.SoundBellVolume = VolumeOf(_cbVolBell); Save("soundBellVolume", _settings.SoundBellVolume);
         _settings.SoundTypingVolume = VolumeOf(_cbVolTyping); Save("soundTypingVolume", _settings.SoundTypingVolume);
+        _settings.SoundLimit = Checked(_chkLimit); Save("soundLimit", _settings.SoundLimit);
+        _settings.SoundLimitVolume = VolumeOf(_cbVolLimit); Save("soundLimitVolume", _settings.SoundLimitVolume);
+        _settings.SoundQuestion = Checked(_chkQuestion); Save("soundQuestion", _settings.SoundQuestion);
+        _settings.SoundQuestionVolume = VolumeOf(_cbVolQuestion); Save("soundQuestionVolume", _settings.SoundQuestionVolume);
         _settings.AudioDevice = device; Save("audioDevice", device);
         ApplySoundSettings();
 
@@ -414,6 +459,8 @@ internal sealed partial class MainWindow
                         case IdListenSend: self.PreviewSound("send", VolumeOf(self._cbVolSend)); return IntPtr.Zero;
                         case IdListenBell: self.PreviewSound("bell", VolumeOf(self._cbVolBell)); return IntPtr.Zero;
                         case IdListenTyping: self.PreviewSound("typing", VolumeOf(self._cbVolTyping)); return IntPtr.Zero;
+                        case IdListenLimit: self.PreviewSound("limit", VolumeOf(self._cbVolLimit)); return IntPtr.Zero;
+                        case IdListenQuestion: self.PreviewSound("question", VolumeOf(self._cbVolQuestion)); return IntPtr.Zero;
                     }
                     break;
                 case Win32.WM_NOTIFY:

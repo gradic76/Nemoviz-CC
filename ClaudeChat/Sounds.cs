@@ -12,7 +12,7 @@ namespace ClaudeChat;
 internal sealed partial class MainWindow
 {
     private readonly AudioEngine _audio = new();
-    private Sound? _sndSend, _sndBell, _sndTyping;
+    private Sound? _sndSend, _sndBell, _sndTyping, _sndLimit, _sndQuestion;
     private object? _typingVoice;
     private const int TimerSound = 4;
 
@@ -23,6 +23,9 @@ internal sealed partial class MainWindow
         _sndSend = Sound.Load(Path.Combine(SoundFolder, "Send.wav"));
         _sndBell = Sound.Load(Path.Combine(SoundFolder, "Bell.wav"));
         _sndTyping = Sound.Load(Path.Combine(SoundFolder, "Typing.wav"));
+        // Made by tools\zvukovi\make-sounds.cs (author, 2026-11-13): a crash for the limit, a rising question.
+        _sndLimit = Sound.Load(Path.Combine(SoundFolder, "Limit.wav"));
+        _sndQuestion = Sound.Load(Path.Combine(SoundFolder, "Question.wav"));
         ApplySoundSettings();
         Win32.SetTimer(_hwnd, (IntPtr)TimerSound, 250, IntPtr.Zero);
     }
@@ -41,6 +44,8 @@ internal sealed partial class MainWindow
 
     private void PlaySend() { if (_settings.SoundSend) _audio.Play(_sndSend, gain: Gain(_settings.SoundSendVolume)); }
     private void PlayBell() { if (_settings.SoundBell) _audio.Play(_sndBell, gain: Gain(_settings.SoundBellVolume)); }
+    private void PlayLimit() { if (_settings.SoundLimit) _audio.Play(_sndLimit, gain: Gain(_settings.SoundLimitVolume)); }
+    private void PlayQuestion() { if (_settings.SoundQuestion) _audio.Play(_sndQuestion, gain: Gain(_settings.SoundQuestionVolume)); }
 
     /// <summary>Called every 250 ms and on changes: Typing plays exactly while it should.</summary>
     private void UpdateTypingSound()
@@ -99,7 +104,7 @@ internal sealed partial class MainWindow
     /// dialog, even before Apply.</summary>
     private void PreviewSound(string which, int percent)
     {
-        var s = which switch { "send" => _sndSend, "bell" => _sndBell, _ => _sndTyping };
+        var s = which switch { "send" => _sndSend, "bell" => _sndBell, "limit" => _sndLimit, "question" => _sndQuestion, _ => _sndTyping };
         _audio.Play(s, gain: Gain(percent));
     }
 }

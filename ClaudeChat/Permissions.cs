@@ -40,7 +40,8 @@ internal sealed partial class MainWindow
             _permOpen = true;
             UpdateTypingSound();
             AddLive(_loc["live.permission"]);
-            if (!WindowActive) { PlayBell(); FlashTaskbar(); _speech.Speak(_loc["perm.background"], false); }
+            PlayQuestion();
+            if (!WindowActive) { FlashTaskbar(); _speech.Speak(_loc["perm.background"], false); }
             int choice = AskPermission(question, wider);
             _permOpen = false;
 

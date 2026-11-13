@@ -104,6 +104,12 @@ public sealed class Settings
     public int SoundSendVolume { get; set; } = 100;
     public int SoundBellVolume { get; set; } = 100;
     public int SoundTypingVolume { get; set; } = 100;
+    /// <summary>When the 5-hour or weekly limit is reached (Limit.wav, author 2026-11-13).</summary>
+    public bool SoundLimit { get; set; } = true;
+    public int SoundLimitVolume { get; set; } = 100;
+    /// <summary>When Claude asks for permission (Question.wav).</summary>
+    public bool SoundQuestion { get; set; } = true;
+    public int SoundQuestionVolume { get; set; } = 100;
     /// <summary>Keep the output device awake between sounds (HDMI / TVs cut off the start otherwise).</summary>
     public bool KeepAudioDeviceAwake { get; set; }
     /// <summary>Output device name as Windows lists it; null = the default device.</summary>
