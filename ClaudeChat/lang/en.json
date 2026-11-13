@@ -362,7 +362,7 @@
   "effort.max": "Maximum",
   "perm.auto": "Auto",
   "perm.acceptEdits": "Accept edits",
-  "perm.manual": "Manual (refuses)",
+  "perm.manual": "Manual (asks)",
   "perm.dontAsk": "Don't ask",
   "perm.plan": "Plan (read only)",
   "perm.bypass": "Bypass",
