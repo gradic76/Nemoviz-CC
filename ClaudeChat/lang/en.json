@@ -14,14 +14,14 @@
   "live.busySwitch": "Wait for the answer to finish, or stop it, before changing the conversation.",
   "menu.file.open": "Choose project &folder…",
   "menu.file.explore": "Open folder in &Explorer",
-  "menu.file.settings": "&Settings…",
+  "menu.file.settings": "&Settings…\tF2",
   "set.title": "Settings",
   "set.tab.general": "General",
   "set.tab.sounds": "Sounds and devices",
   "set.language": "Language",
   "set.language.auto": "Automatic (Windows language)",
   "set.theme": "Theme",
-  "set.font": "Text size",
+  "set.font": "Text size in Message, Live and History",
   "set.font.1": "Smallest",
   "set.font.2": "Smaller",
   "set.font.3": "Normal",
@@ -388,6 +388,6 @@
   "dialog.pickFolder": "Choose the project folder",
 
   "help.keys.title": "Keyboard shortcuts",
-  "help.keys": "Enter: send.\nShift+Enter: new line.\nAlt+Enter or Alt+click on Send: queue (sent when the current answer finishes).\nAlt+1 … Alt+0: speak one of the last ten messages (Alt+1 is the latest).\nIn History: H jumps to the next message, Shift+H to the previous one.\nTab / Shift+Tab: next / previous field or button.\nAlt+H: History. Alt+E: Edit (your message). Alt+L: Live.\nThe Live field speaks only while it has the focus.\nFile, Settings: theme, language, window size, sounds, speaking sent messages and answers, instructions for Claude.",
+  "help.keys": "Enter: send.\nShift+Enter: new line.\nAlt+Enter or Alt+click on Send: queue (sent when the current answer finishes).\nAlt+1 … Alt+0: speak one of the last ten messages (Alt+1 is the latest).\nIn History: H jumps to the next message, Shift+H to the previous one.\nTab / Shift+Tab: next / previous field or button.\nAlt+H: History. Alt+E: Edit (your message). Alt+L: Live.\nThe Live field speaks only while it has the focus.\nF1: help. F5: the project's program.\nF2 or File, Settings: theme, language, text size in Message, Live and History, sounds, speaking sent messages and answers, instructions for Claude.",
   "help.about": "{0} {1}\nA screen-reader-friendly window for Claude Code.\n\nDesign and project: Nemoguća vizija\nCoding: Claude (Anthropic)\nLicense: MIT. nvdaControllerClient.dll: LGPL 2.1 (NV Access).\n\nSettings: {2}\nClaude Code: {3}"
 }

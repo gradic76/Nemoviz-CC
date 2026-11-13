@@ -14,14 +14,14 @@
   "live.busySwitch": "Pričekaj da odgovor završi ili ga zaustavi, pa onda promijeni razgovor.",
   "menu.file.open": "Odaberi &mapu projekta…",
   "menu.file.explore": "Otvori mapu u &Exploreru",
-  "menu.file.settings": "&Postavke…",
+  "menu.file.settings": "&Postavke…\tF2",
   "set.title": "Postavke",
   "set.tab.general": "Općenito",
   "set.tab.sounds": "Zvukovi i uređaji",
   "set.language": "Jezik",
   "set.language.auto": "Automatski (jezik Windowsa)",
   "set.theme": "Tema",
-  "set.font": "Veličina slova",
+  "set.font": "Veličina slova u Unosu, Uživo i Povijesti",
   "set.font.1": "Najmanja",
   "set.font.2": "Manja",
   "set.font.3": "Normalna",
@@ -388,6 +388,6 @@
   "dialog.pickFolder": "Izaberi mapu projekta",
 
   "help.keys.title": "Prečaci",
-  "help.keys": "Enter: pošalji.\nShift+Enter: novi red.\nAlt+Enter ili Alt+klik na Pošalji: u red čekanja (šalje se kad tekući odgovor završi).\nAlt+1 … Alt+0: izgovori jednu od zadnjih deset poruka (Alt+1 je zadnja).\nU Povijesti: H skače na sljedeću poruku, Shift+H na prethodnu.\nTab / Shift+Tab: sljedeće / prethodno polje ili gumb.\nAlt+H: Povijest. Alt+E: Unos. Alt+L: Uživo.\nPolje Uživo govori samo dok je u njemu fokus.\nDatoteka, Postavke: tema, jezik, veličina prozora, zvukovi, izgovor poslanog i odgovora, upute za Claudea.",
+  "help.keys": "Enter: pošalji.\nShift+Enter: novi red.\nAlt+Enter ili Alt+klik na Pošalji: u red čekanja (šalje se kad tekući odgovor završi).\nAlt+1 … Alt+0: izgovori jednu od zadnjih deset poruka (Alt+1 je zadnja).\nU Povijesti: H skače na sljedeću poruku, Shift+H na prethodnu.\nTab / Shift+Tab: sljedeće / prethodno polje ili gumb.\nAlt+H: Povijest. Alt+E: Unos. Alt+L: Uživo.\nPolje Uživo govori samo dok je u njemu fokus.\nF1: upute. F5: program projekta.\nF2 ili Datoteka, Postavke: tema, jezik, veličina slova u Unosu, Uživo i Povijesti, zvukovi, izgovor poslanog i odgovora, upute za Claudea.",
   "help.about": "{0} {1}\nProzor za Claude Code prilagođen čitačima ekrana.\n\nDizajn i projekt: Nemoguća vizija\nKodiranje: Claude (Anthropic)\nLicenca: MIT. nvdaControllerClient.dll: LGPL 2.1 (NV Access).\n\nPostavke: {2}\nClaude Code: {3}"
 }

@@ -359,27 +359,40 @@ internal sealed partial class MainWindow
                     Win32.RDW_INVALIDATE | Win32.RDW_ERASE | Win32.RDW_ALLCHILDREN | Win32.RDW_FRAME);
     }
 
-    /// <summary>The Windows message font at this window's DPI, times the user's scale.</summary>
+    /// <summary>The Windows message font at this window's DPI for everything, and the same font
+    /// times the user's text size for the conversation fields only: Message, Live, History and the
+    /// reading window (author, 2026-11-13; menus, indicators, buttons and dialogs stay as Windows has them).</summary>
     private void RecreateFont()
     {
         var ncm = new NONCLIENTMETRICS { cbSize = (uint)Marshal.SizeOf<NONCLIENTMETRICS>() };
-        IntPtr font;
-        if (Win32.SystemParametersInfoForDpi(Win32.SPI_GETNONCLIENTMETRICS, ncm.cbSize, ref ncm, 0, _dpi))
-        {
-            var lf = ncm.lfMessageFont;
-            lf.lfHeight = (int)Math.Round(lf.lfHeight * Compat.Clamp(_settings.FontScale, 0.5, 4.0));
-            font = Win32.CreateFontIndirectW(ref lf);
-        }
-        else
-        {
-            var lf = new LOGFONT { lfHeight = -S(12), lfWeight = 400, lfFaceName = "Segoe UI" };
-            font = Win32.CreateFontIndirectW(ref lf);
-        }
+        LOGFONT lf = Win32.SystemParametersInfoForDpi(Win32.SPI_GETNONCLIENTMETRICS, ncm.cbSize, ref ncm, 0, _dpi)
+            ? ncm.lfMessageFont
+            : new LOGFONT { lfHeight = -S(12), lfWeight = 400, lfFaceName = "Segoe UI" };
+        IntPtr font = Win32.CreateFontIndirectW(ref lf);
+        var chat = lf;
+        chat.lfHeight = (int)Math.Round(lf.lfHeight * Compat.Clamp(_settings.FontScale, 0.5, 4.0));
+        IntPtr chatFont = Win32.CreateFontIndirectW(ref chat);
 
         foreach (var c in AllControls()) Win32.SendMessageW(c, Win32.WM_SETFONT, font, (IntPtr)1);
-        if (_readerEdit != IntPtr.Zero) Win32.SendMessageW(_readerEdit, Win32.WM_SETFONT, font, (IntPtr)1);
+        foreach (var c in new[] { _input, _live, _history, _readerEdit })
+            if (c != IntPtr.Zero) Win32.SendMessageW(c, Win32.WM_SETFONT, chatFont, (IntPtr)1);
         if (_font != IntPtr.Zero) Win32.DeleteObject(_font);
+        if (_chatFont != IntPtr.Zero) Win32.DeleteObject(_chatFont);
         _font = font;
+        _chatFont = chatFont;
+    }
+
+    private IntPtr _chatFont;
+
+    /// <summary>The height of one line in the conversation fields.</summary>
+    private int ChatLineHeight()
+    {
+        IntPtr dc = Win32.GetDC(_hwnd);
+        IntPtr old = Win32.SelectObject(dc, _chatFont != IntPtr.Zero ? _chatFont : _font);
+        Win32.GetTextExtentPoint32W(dc, "Ag", 2, out SIZE size);
+        Win32.SelectObject(dc, old);
+        Win32.ReleaseDC(_hwnd, dc);
+        return size.cy;
     }
 
     // ================================================================== geometry
@@ -484,7 +497,7 @@ internal sealed partial class MainWindow
 
         // Live and Message are three lines high; Stop and Send are squares of that height —
         // wider only if their text would not fit.
-        int boxH = 3 * lineH + S(10);
+        int boxH = 3 * ChatLineHeight() + S(10);
         int btnW = Math.Max(boxH, Math.Max(Measure(Win32.GetText(_btnSend)).cx, Measure(Win32.GetText(_btnStop)).cx) + S(20));
         int fieldW = Math.Max(innerW - btnW - gap, S(40));
         int btnX = cx - pad - btnW;
@@ -907,6 +920,9 @@ internal sealed partial class MainWindow
             case Win32.WM_KEYDOWN when vk == 0x70 /* F1 */:
                 ShowHelp();
                 return true;
+            case Win32.WM_KEYDOWN when vk == 0x71 /* F2 */:
+                ShowSettings();
+                return true;
             case Win32.WM_KEYDOWN when vk == 0x74 /* F5 */:
                 RunProgram(_hwnd, _project);
                 return true;
@@ -1058,7 +1074,7 @@ internal sealed partial class MainWindow
             Win32.WS_CHILD | Win32.WS_VISIBLE | Win32.WS_TABSTOP | Win32.WS_VSCROLL | Win32.ES_MULTILINE |
             Win32.ES_AUTOVSCROLL | Win32.ES_READONLY | Win32.ES_NOHIDESEL,
             0, 0, 0, 0, _reader, (IntPtr)1000, _hInst, IntPtr.Zero);
-        Win32.SendMessageW(_readerEdit, Win32.WM_SETFONT, _font, (IntPtr)1);
+        Win32.SendMessageW(_readerEdit, Win32.WM_SETFONT, _chatFont != IntPtr.Zero ? _chatFont : _font, (IntPtr)1);
         _theme.ApplyToTopLevel(_reader);
         _theme.ApplyToControl(_readerEdit, Theme.ControlRole.Field);
         LayoutReader();

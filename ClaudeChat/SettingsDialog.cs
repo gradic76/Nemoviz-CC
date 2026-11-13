@@ -256,9 +256,10 @@ internal sealed partial class MainWindow
                 int id = (int)GetDlgCtrlID(c);
                 // A label with a drop-down list shares its row (2026-11-13, five sounds no longer fitted
                 // on the screen). The order of the controls, and so their names, stays the same.
-                if (k == "Static" && i + 1 < page.Count && ClassOf(page[i + 1]) == "ComboBox")
+                int lw = innerW * 2 / 5;
+                // ...unless the label would not fit beside it; then it stays above, as before.
+                if (k == "Static" && i + 1 < page.Count && ClassOf(page[i + 1]) == "ComboBox" && Measure(Win32.GetText(c)).cx <= lw - gap)
                 {
-                    int lw = innerW * 2 / 5;
                     Move(c, pad, y + (rowH - labelH) / 2, lw - gap, labelH);
                     Move(page[i + 1], pad + lw, y, innerW - lw, rowH + S(200));
                     y += rowH + gap; i++;
