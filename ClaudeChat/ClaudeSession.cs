@@ -16,6 +16,19 @@ public sealed record ResultInfo(
     bool UsageLimit,
     DateTimeOffset? ResetsAt);
 
+/// <summary>Claude Code asks whether a tool may run (control request "can_use_tool", measured
+/// 2026-11-13 with --permission-prompt-tool stdio). Suggestion is the first of Claude Code's
+/// "permission_suggestions": what "allow all of this kind" would add, or null.</summary>
+public sealed record PermissionRequest(
+    string RequestId,
+    string Tool,
+    string DisplayName,
+    string Description,
+    string? BlockedPath,
+    JsonObject Input,
+    JsonObject? Suggestion,
+    string ToolUseId);
+
 /// <summary>
 /// One claude.exe process in print mode with stream-json on both ends.
 /// Each line on stdout is one JSON record; each user message is one JSON line on stdin.
@@ -33,6 +46,7 @@ public sealed class ClaudeSession : IDisposable
     private DateTimeOffset? _lastResetsAt;
     private bool _lastLimitRejected;
     private int _requestCounter;
+    private readonly HashSet<string> _deniedByUser = new();
 
     public string? SessionId { get; private set; }
     public bool IsRunning => _process is { HasExited: false };
@@ -52,6 +66,7 @@ public sealed class ClaudeSession : IDisposable
     public event Action<string>? RemoteFailed;                  // why
     public event Action<string>? BridgeState;                   // ready, connected, failed…
     public event Action<string, int>? RemoteMessage;            // text typed on the phone, images
+    public event Action<PermissionRequest>? PermissionAsked;    // must be answered with AnswerPermission
 
     public ClaudeSession(Action<Action> post) { _post = post; }
 
@@ -113,6 +128,30 @@ public sealed class ClaudeSession : IDisposable
     }
 
     public void DisableRemoteControl() => SendControl("rc", new JsonObject { ["subtype"] = "remote_control", ["enabled"] = false });
+
+    /// <summary>The answer to a permission request. With widen, the suggestion goes along and
+    /// Claude Code applies it, so it does not ask again for the same kind of thing.</summary>
+    public void AnswerPermission(PermissionRequest r, bool allow, JsonObject? widen, string denyMessage)
+    {
+        JsonObject answer;
+        if (allow)
+        {
+            answer = new JsonObject { ["behavior"] = "allow", ["updatedInput"] = r.Input.DeepClone() };
+            if (widen != null) answer["updatedPermissions"] = new JsonArray { widen.DeepClone() };
+        }
+        else
+        {
+            answer = new JsonObject { ["behavior"] = "deny", ["message"] = denyMessage };
+            lock (_deniedByUser) _deniedByUser.Add(r.ToolUseId); // History already says so; the result need not repeat it
+        }
+        Respond(r.RequestId, answer);
+    }
+
+    private void Respond(string requestId, JsonObject answer) => WriteLine(new JsonObject
+    {
+        ["type"] = "control_response",
+        ["response"] = new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = answer },
+    }.ToJsonString());
 
     private void SendControl(string prefix, JsonObject request)
     {
@@ -206,6 +245,33 @@ public sealed class ClaudeSession : IDisposable
             {
                 string state = Str(obj, "state");
                 _post(() => BridgeState?.Invoke(state));
+                break;
+            }
+
+            case "control_request":
+            {
+                string requestId = Str(obj, "request_id");
+                var request = obj["request"] as JsonObject;
+                if (request != null && Str(request, "subtype") == "can_use_tool")
+                {
+                    var suggestions = request["permission_suggestions"] as JsonArray;
+                    JsonObject? first = null;
+                    if (suggestions != null) foreach (var s in suggestions) { first = s as JsonObject; if (first != null) break; }
+                    string blocked = Str(request, "blocked_path");
+                    var asked = new PermissionRequest(requestId, Str(request, "tool_name"),
+                        Str(request, "display_name"), Str(request, "description"), blocked.Length > 0 ? blocked : null,
+                        request["input"] as JsonObject ?? new JsonObject(), first, Str(request, "tool_use_id"));
+                    _post(() => PermissionAsked?.Invoke(asked));
+                }
+                else
+                {
+                    // Anything else the window does not handle is answered at once, so Claude Code never waits for it.
+                    WriteLine(new JsonObject
+                    {
+                        ["type"] = "control_response",
+                        ["response"] = new JsonObject { ["subtype"] = "error", ["request_id"] = requestId, ["error"] = "Not supported by this host." },
+                    }.ToJsonString());
+                }
                 break;
             }
 
@@ -319,6 +385,7 @@ public sealed class ClaudeSession : IDisposable
                     foreach (var d in arr)
                         if (d is JsonObject dj)
                         {
+                            lock (_deniedByUser) if (_deniedByUser.Remove(Str(dj, "tool_use_id"))) continue;
                             string tool = Str(dj, "tool_name");
                             string what = Summarize(tool, dj["tool_input"] as JsonObject);
                             denials.Add(what.Length > 0 ? $"{tool} ({what})" : tool);

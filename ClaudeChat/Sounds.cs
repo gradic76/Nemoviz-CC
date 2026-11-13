@@ -45,7 +45,7 @@ internal sealed partial class MainWindow
     /// <summary>Called every 250 ms and on changes: Typing plays exactly while it should.</summary>
     private void UpdateTypingSound()
     {
-        bool want = _settings.SoundTyping && _busy && Win32.GetFocus() != _live && WindowActive;
+        bool want = _settings.SoundTyping && _busy && !_permOpen && Win32.GetFocus() != _live && WindowActive;
         if (want && _typingVoice == null) _typingVoice = _audio.Play(_sndTyping, loop: true, gain: Gain(_settings.SoundTypingVolume));
         else if (!want && _typingVoice != null) { _audio.Stop(_typingVoice); _typingVoice = null; }
     }

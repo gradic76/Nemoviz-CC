@@ -1352,16 +1352,20 @@ internal sealed partial class MainWindow
             "--output-format", "stream-json",
             "--verbose",
             "--include-partial-messages",
-            // The first release has no permission dialog: whatever the user's Claude Code
-            // settings do not allow is refused, and the refusal is reported in History.
-            "--permission-prompts", "none",
+            // Whatever the user's Claude Code settings do not allow is asked in the permission
+            // dialog (Permissions.cs); without the prompt tool "host" alone refuses it (measured).
+            "--permission-prompts", "host",
+            "--permission-prompt-tool", "stdio",
             // Without this, a message typed on the phone never shows up here.
             "--replay-user-messages",
         };
         _sessionModel = EffectiveModel;
         _sessionEffort = EffectiveEffort;
         if (!string.IsNullOrWhiteSpace(_sessionModel)) { args.Add("--model"); args.Add(_sessionModel!); }
-        if (!string.IsNullOrWhiteSpace(_settings.PermissionMode)) { args.Add("--permission-mode"); args.Add(_settings.PermissionMode!); }
+        string? mode = _settings.PermissionMode;
+        // "Allow all file changes in this conversation" outlives a restart of the process.
+        if (_acceptEditsHere && (string.IsNullOrWhiteSpace(mode) || mode is "default" or "manual")) mode = "acceptEdits";
+        if (!string.IsNullOrWhiteSpace(mode)) { args.Add("--permission-mode"); args.Add(mode!); }
         if (!string.IsNullOrWhiteSpace(_sessionEffort)) { args.Add("--effort"); args.Add(_sessionEffort!); }
 
         // After the first start (or a restart following a crash or a forced stop) the same
@@ -1411,6 +1415,7 @@ internal sealed partial class MainWindow
         session.RemoteFailed += OnRemoteFailed;
         session.BridgeState += OnBridgeState;
         session.RemoteMessage += OnRemoteMessage;
+        session.PermissionAsked += OnPermissionAsked;
         try
         {
             SetLive(_loc["live.starting"]);
@@ -1777,6 +1782,8 @@ internal sealed partial class MainWindow
         _lastLimit = null;
 
         _handoffWarned = false;
+        _acceptEditsHere = false; // a wider permission belongs to the conversation it was given in
+        _permQueue.Clear();
         _ctxPercent = 0;
         bool sameProject = SameFolder(folder, _project);
         _ctxText = "—"; // the context belongs to the conversation; limits are the account's
