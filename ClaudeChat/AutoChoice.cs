@@ -94,8 +94,17 @@ internal sealed partial class MainWindow
     private void OnEstimate(int id, string text, string? model, string? effort)
     {
         if (id != _estimateId) return; // called off
-        _busy = false;
         _estimateText = null;
+        if (_remoteTurn)
+        {
+            // A message from the phone is being answered meanwhile; a new model or effort would kill
+            // that answer. This message waits first in the queue and is rated again afterwards.
+            _queue.Insert(0, text);
+            SetLive(_loc["live.working"]);
+            AddLive(_loc.Format("live.queued", _queue.Count));
+            return;
+        }
+        _busy = false;
         ApplyEstimate(model, effort);
         Dispatch(text);
         if (AutoChoiceOn) AddLive(_loc.Format("live.autoChoice", ModelName(EffectiveModel), EffortName(EffectiveEffort)));

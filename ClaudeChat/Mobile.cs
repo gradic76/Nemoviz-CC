@@ -17,6 +17,8 @@ internal sealed partial class MainWindow
     private const int IdmMobile = 249;
     private string? _mobileBridgeId, _mobileUrl;
     private bool _mobileAnnounce, _mobileReattaching, _mobileNeedsEnable;
+    /// <summary>Claude Code is answering a message from the phone; cleared when a turn ends.</summary>
+    private bool _remoteTurn;
     private DateTime _mobileRetryAt = DateTime.MinValue;
     private int _mobileFailures;
 
@@ -124,6 +126,7 @@ internal sealed partial class MainWindow
     {
         for (int i = 0; i < images; i++) text = (text + " " + _loc["history.image"]).Trim();
         AddEntry(_loc.Format("role.userMobile", _settings.UserName ?? _loc["role.user"]), text);
+        _remoteTurn = true;
         if (_busy) return;
         CancelResumeTimer();
         _busy = true;

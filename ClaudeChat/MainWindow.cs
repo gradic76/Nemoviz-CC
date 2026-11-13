@@ -1486,6 +1486,7 @@ internal sealed partial class MainWindow
         bool wasStopping = _stopping;
         _busy = false;
         _stopping = false;
+        _remoteTurn = false;
         if (_restartAfterTurn) RestartClaudeWhenIdle(); // a combo changed during the answer
         UpdateTypingSound();
 
@@ -1516,6 +1517,9 @@ internal sealed partial class MainWindow
         if (r.IsError && LooksLikeSignInProblem(r.Text))
             AddEntry(_loc["role.system"], _loc["login.hint"]);
 
+        // A phone message was answered while a typed one is still being rated: that one goes on.
+        if (_estimateText != null) { _busy = true; SetLive(_loc["live.estimating"]); return; }
+
         SetLive(_loc["live.idle"]);
 
         // The hand-over goes before anything queued; queued messages follow in the new conversation.
@@ -1543,6 +1547,7 @@ internal sealed partial class MainWindow
         bool wasBusy = _busy || _stopping;
         _busy = false;
         _stopping = false;
+        _remoteTurn = false;
         _session = null;
         if (wasBusy || code != 0)
             AddEntry(_loc["role.system"], _loc.Format("history.exited", code, stderr.Trim()));
