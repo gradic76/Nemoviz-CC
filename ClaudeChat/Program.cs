@@ -53,6 +53,10 @@ internal static class Program
             }
         }
 
+        // One development window at a time (author, 2026-11-14): starting pokreni.cmd again brings the
+        // open one forward instead of opening a second window on the same conversation.
+        if (cli["restartCommand"] != null && !FirstDevelopmentWindow()) return 0;
+
         var state = AppState.Load();
         string userFile = Settings.ResolveUserFile(config);
         var pre = Settings.Load(userFile, null, cli);
@@ -71,6 +75,46 @@ internal static class Program
 
         var window = new MainWindow(userFile, cli, state, loc, project);
         return window.Run();
+    }
+
+    private static System.Threading.Mutex? s_devWindow; // held for the life of the process
+
+    /// <summary>False when a development window already runs; that one is brought forward.</summary>
+    private static bool FirstDevelopmentWindow()
+    {
+        s_devWindow = new System.Threading.Mutex(false, @"Local\NemovizCC-development");
+        try
+        {
+            // A window closing for a restart lets go within moments.
+            if (s_devWindow.WaitOne(3000)) return true;
+        }
+        catch (System.Threading.AbandonedMutexException) { return true; } // the last one ended without letting go
+        BringDevelopmentWindowForward();
+        return false;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string? title);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr h);
+
+    /// <summary>The window of the same exe (not an installed copy, which has the same class).</summary>
+    private static void BringDevelopmentWindowForward()
+    {
+        string me = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName ?? "";
+        IntPtr h = IntPtr.Zero;
+        while ((h = FindWindowExW(IntPtr.Zero, h, "ClaudeChat.Main", null)) != IntPtr.Zero)
+        {
+            GetWindowThreadProcessId(h, out uint pid);
+            string other;
+            try { other = System.Diagnostics.Process.GetProcessById((int)pid).MainModule?.FileName ?? ""; }
+            catch { continue; }
+            if (!string.Equals(other, me, StringComparison.OrdinalIgnoreCase)) continue;
+            if (IsIconic(h)) ShowWindow(h, 9 /* SW_RESTORE */);
+            SetForegroundWindow(h);
+            return;
+        }
     }
 
     /// <summary>TLS 1.2 for GitHub; 1.3 as well where Windows has it (Windows 11 onwards).</summary>

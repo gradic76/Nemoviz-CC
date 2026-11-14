@@ -9,7 +9,12 @@ set "ROOT=%~dp0"
 set "BUILD=%ROOT%ClaudeChat\bin\Release\net48"
 set "APP=%ROOT%app"
 
-if /i not "%~1"=="--restart" goto copy
+if /i "%~1"=="--restart" goto restart
+rem Already open: no copying under a running window; the window that starts brings the open one forward.
+tasklist /FI "IMAGENAME eq ClaudeChat.exe" /NH | find /I "ClaudeChat.exe" >nul && goto start
+goto copy
+
+:restart
 set N=0
 :wait
 tasklist /FI "IMAGENAME eq ClaudeChat.exe" /NH | find /I "ClaudeChat.exe" >nul || goto copy
@@ -21,5 +26,6 @@ goto wait
 :copy
 if not exist "%BUILD%\ClaudeChat.exe" dotnet build "%ROOT%ClaudeChat\ClaudeChat.csproj" -c Release -nologo -v q
 robocopy "%BUILD%" "%APP%" /MIR /XF *.old /R:0 /W:0 /NJH /NJS /NFL /NDL /NP >nul
+:start
 rem The window reopens the folder last worked in; this folder only when nothing is remembered.
 start "" "%APP%\ClaudeChat.exe" --default-project "%ROOT:~0,-1%" --restart-command "%~f0"
