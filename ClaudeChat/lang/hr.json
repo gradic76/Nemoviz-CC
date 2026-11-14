@@ -348,6 +348,7 @@
   "perm.allowed": "Dopušteno: {0}.",
   "perm.allowedAll": "Dopušteno, i ubuduće sve ovog tipa: {0}.",
   "perm.denied": "Nije dopušteno: {0}.",
+  "perm.elsewhere": "Odgovoreno na mobitelu: {0}.",
   "perm.background": "Claude traži dopuštenje.",
   "live.permission": "Čekam tvoje dopuštenje.",
   "history.chromeOn": "Claude in Chrome je uključen.",

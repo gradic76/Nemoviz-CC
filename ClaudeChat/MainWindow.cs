@@ -1432,6 +1432,7 @@ internal sealed partial class MainWindow
         session.BridgeState += OnBridgeState;
         session.RemoteMessage += OnRemoteMessage;
         session.PermissionAsked += OnPermissionAsked;
+        session.PermissionSettled += OnPermissionSettled;
         try
         {
             SetLive(_loc["live.starting"]);
@@ -1508,6 +1509,7 @@ internal sealed partial class MainWindow
         _busy = false;
         _stopping = false;
         _remoteTurn = false;
+        SettleAllPermissions();
         if (_restartAfterTurn) RestartClaudeWhenIdle(); // a combo changed during the answer
         UpdateTypingSound();
 
@@ -1569,6 +1571,7 @@ internal sealed partial class MainWindow
         _busy = false;
         _stopping = false;
         _remoteTurn = false;
+        SettleAllPermissions();
         _session = null;
         if (wasBusy || code != 0)
             AddEntry(_loc["role.system"], _loc.Format("history.exited", code, stderr.Trim()));

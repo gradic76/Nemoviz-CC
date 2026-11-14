@@ -21,12 +21,43 @@ internal sealed partial class MainWindow
     /// <summary>"All file changes in this conversation" lives here as well: the window restarts the
     /// process (model, effort, Chrome), and Claude Code's own "session" ends with the process.</summary>
     private bool _acceptEditsHere;
+    // The question on screen, so that it can be closed when it is answered elsewhere.
+    private Form? _permForm;
+    private PermissionRequest? _permShown;
+    private bool _permWithdrawn;
 
     private void OnPermissionAsked(PermissionRequest r)
     {
         if (_session == null) return;
         _permQueue.Enqueue((_session, r));
         if (!_permOpen) ShowPendingPermissions();
+    }
+
+    /// <summary>Answered on the phone (Claude Code withdraws the question), or the tool already has a
+    /// result: the dialog closes by itself, and a waiting question is dropped. Both ids may be empty.</summary>
+    private void OnPermissionSettled(string requestId, string toolUseId)
+    {
+        bool Matches(PermissionRequest r) =>
+            (requestId.Length > 0 && r.RequestId == requestId) || (toolUseId.Length > 0 && r.ToolUseId == toolUseId);
+        if (_permShown != null && _permForm != null && Matches(_permShown))
+        {
+            _permWithdrawn = true;
+            _permForm.Done = true;
+            Win32.PostMessageW(_permForm.Hwnd, 0 /* WM_NULL: wake the dialog's loop */, IntPtr.Zero, IntPtr.Zero);
+        }
+        if (_permQueue.Any(q => Matches(q.Request)))
+        {
+            var keep = _permQueue.Where(q => !Matches(q.Request)).ToList();
+            _permQueue.Clear();
+            foreach (var q in keep) _permQueue.Enqueue(q);
+        }
+    }
+
+    /// <summary>At the end of a turn nothing can still be waiting for an answer.</summary>
+    private void SettleAllPermissions()
+    {
+        _permQueue.Clear();
+        if (_permShown != null) OnPermissionSettled(_permShown.RequestId, "");
     }
 
     private void ShowPendingPermissions()
@@ -43,8 +74,18 @@ internal sealed partial class MainWindow
             AddLive(_loc["live.permission"]);
             PlayQuestion();
             if (!WindowActive) { FlashTaskbar(); _speech.Speak(_loc["perm.background"], false); }
+            _permShown = r;
+            _permWithdrawn = false;
             int choice = AskPermission(question, wider);
             _permOpen = false;
+            _permShown = null;
+            if (_permWithdrawn)
+            {
+                // Claude Code has its answer already; answering again would be an error.
+                AddEntry(_loc["role.system"], _loc.Format("perm.elsewhere", summary));
+                UpdateTypingSound();
+                continue;
+            }
 
             bool allow = choice != FormCancel, widen = allow && choice == PermAlways && wider != null;
             if (widen && Str(r.Suggestion, "type") == "setMode") _acceptEditsHere = true;
@@ -267,6 +308,8 @@ internal sealed partial class MainWindow
                 x -= gap;
             }
         };
-        return RunForm(f, f.Big);
+        _permForm = f;
+        try { return RunForm(f, f.Big); }
+        finally { _permForm = null; }
     }
 }

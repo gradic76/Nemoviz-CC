@@ -67,6 +67,9 @@ public sealed class ClaudeSession : IDisposable
     public event Action<string>? BridgeState;                   // ready, connected, failed…
     public event Action<string, int>? RemoteMessage;            // text typed on the phone, images
     public event Action<PermissionRequest>? PermissionAsked;    // must be answered with AnswerPermission
+    /// <summary>A question is no longer open (answered on the phone): request id, or the id of the
+    /// tool whose result has arrived. Either may be empty.</summary>
+    public event Action<string, string>? PermissionSettled;
 
     public ClaudeSession(Action<Action> post) { _post = post; }
 
@@ -275,6 +278,14 @@ public sealed class ClaudeSession : IDisposable
                 break;
             }
 
+            case "control_cancel_request":
+            {
+                // Claude Code withdraws a question it sent, e.g. when it was answered in the mobile app.
+                string withdrawn = Str(obj, "request_id");
+                _post(() => PermissionSettled?.Invoke(withdrawn, ""));
+                break;
+            }
+
             case "control_response":
             {
                 if (obj["response"] is not JsonObject response || !Str(response, "request_id").StartsWith("rc-", StringComparison.Ordinal)) break;
@@ -344,6 +355,7 @@ public sealed class ClaudeSession : IDisposable
                         {
                             string id = Str(block, "tool_use_id");
                             bool isError = block["is_error"]?.GetValueKind() == JsonValueKind.True;
+                            _post(() => PermissionSettled?.Invoke("", id)); // a tool that has a result needs no answer any more
                             _post(() =>
                             {
                                 string name = _toolNames.TryGetValue(id, out var n) ? n : "?";

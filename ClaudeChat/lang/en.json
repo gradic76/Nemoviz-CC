@@ -348,6 +348,7 @@
   "perm.allowed": "Allowed: {0}.",
   "perm.allowedAll": "Allowed, and from now on everything of this kind: {0}.",
   "perm.denied": "Not allowed: {0}.",
+  "perm.elsewhere": "Answered on the phone: {0}.",
   "perm.background": "Claude asks for permission.",
   "live.permission": "Waiting for your permission.",
   "history.chromeOn": "Claude in Chrome is on.",
