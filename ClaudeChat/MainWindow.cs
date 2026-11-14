@@ -1410,7 +1410,7 @@ internal sealed partial class MainWindow
         }
         else startNote = _loc["history.new"];
         // The window's own note, then the chat's instructions (New chat), on every start.
-        string prompt = (SystemPromptForWindow + "\n\n" + ChromeNote).Trim();
+        string prompt = (SystemPromptForWindow + "\n\n" + ChromeNote + "\n\n" + PermissionNote).Trim();
         var meta = wantNew ? _pendingMeta : resumeId != null && _state.Conversations.TryGetValue(resumeId, out var m) ? m : null;
         if (!string.IsNullOrWhiteSpace(meta?.Instructions)) prompt = (prompt + "\n\n" + meta!.Instructions).Trim();
         if (prompt.Length > 0) { args.Add("--append-system-prompt"); args.Add(prompt); }

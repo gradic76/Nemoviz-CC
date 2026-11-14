@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ClaudeChat.Native;
 
 namespace ClaudeChat;
@@ -77,11 +78,11 @@ internal sealed partial class MainWindow
             case "Bash":
             case "PowerShell":
             {
-                string command = In("command"), why = In("description");
-                question = _loc.Format("perm.command", command);
-                if (why.Length > 0) question += "\n" + _loc.Format("perm.why", why);
-                summary = _loc.Format("perm.command.short", FirstLine(command, 100));
-                break;
+                string command = In("command");
+                (question, summary) = DescribeCommand(command, In("description"));
+                // The exact command last, for whoever wants to check it (author: plain words first).
+                question += "\n" + _loc.Format("perm.cmd.exact", command);
+                return (question, summary);
             }
             case "WebFetch":
                 question = _loc.Format("perm.fetch", In("url"));
@@ -112,6 +113,90 @@ internal sealed partial class MainWindow
         if (r.BlockedPath != null && r.Tool is not ("Read" or "Glob" or "Grep"))
             question += "\n" + _loc.Format("perm.outside", r.BlockedPath);
         return (question, summary);
+    }
+
+    /// <summary>Told to Claude on every start: the description of a shell command is what the
+    /// permission dialog shows when it cannot word the command itself.</summary>
+    private const string PermissionNote =
+        "When you run a shell command, write its description field in the language the user writes in, as one short plain " +
+        "sentence a person who does not program understands, without paths or code where possible (for example: Obriši probnu datoteku). " +
+        "It is read aloud in the permission dialog.";
+
+    /// <summary>A shell command in plain words (author, 2026-11-14: the raw command was "Egyptian and
+    /// Sanskrit"). The usual file and git commands are worded here; anything else by Claude's description.</summary>
+    private (string Question, string Summary) DescribeCommand(string command, string why)
+    {
+        // Only the first statement decides; a check or an echo after it does not change what is asked.
+        string first = Regex.Split(command.Trim(), @"\s*(?:;|&&|\|\||\r?\n)\s*")[0].Trim();
+        var m = Regex.Match(first, @"^(?<verb>[\w-]+)(?<rest>.*)$");
+        string verb = m.Groups["verb"].Value.ToLowerInvariant(), rest = m.Groups["rest"].Value;
+        var paths = PathArguments(rest);
+
+        string? key = verb switch
+        {
+            "remove-item" or "rm" or "del" or "erase" or "rmdir" or "rd" or "ri" when paths.Count > 0 => "perm.cmd.delete",
+            "mkdir" or "md" when paths.Count > 0 => "perm.cmd.mkdir",
+            "new-item" when paths.Count > 0 && Regex.IsMatch(rest, @"-ItemType\s+['""]?Directory", RegexOptions.IgnoreCase) => "perm.cmd.mkdir",
+            "move-item" or "mv" or "move" or "mi" when paths.Count == 2 => "perm.cmd.move",
+            "copy-item" or "cp" or "copy" or "cpi" when paths.Count == 2 => "perm.cmd.copy",
+            "git" when Regex.IsMatch(rest, @"^\s+push\b") => "perm.cmd.push",
+            "git" when Regex.IsMatch(rest, @"^\s+commit\b") => "perm.cmd.commit",
+            _ => null,
+        };
+        if (key == "perm.cmd.mkdir")
+            return (_loc.Format(key, Item(paths[0], folderKnown: true)), _loc.Format(key + ".short", paths[0]));
+        if (key is "perm.cmd.move" or "perm.cmd.copy")
+            return (_loc.Format(key, Item(paths[0]), paths[1]), _loc.Format(key + ".short", paths[0], paths[1]));
+        if (key == "perm.cmd.delete")
+        {
+            string what = paths.Count == 1 ? Item(paths[0]) : _loc.Format("perm.items", paths.Count, string.Join(", ", paths.Select(p => Path.GetFileName(p.TrimEnd('\\', '/')))));
+            return (_loc.Format(key, what), _loc.Format(key + ".short", string.Join(", ", paths)));
+        }
+        if (key != null) return (_loc[key], _loc[key + ".short"]);
+
+        why = why.Trim().TrimEnd('.');
+        if (why.Length > 0) return (_loc.Format("perm.cmd.described", why), _loc.Format("perm.cmd.described.short", why));
+        string shortCommand = first.Length > 100 ? first.Substring(0, 100) + "…" : first;
+        return (_loc["perm.command"], _loc.Format("perm.command.short", shortCommand));
+    }
+
+    /// <summary>The paths among a command's arguments: quoted or bare words that are not switches
+    /// (nor the value of a switch that is not about paths).</summary>
+    private static List<string> PathArguments(string rest)
+    {
+        var result = new List<string>();
+        var tokens = Regex.Matches(rest, @"'([^']*)'|""([^""]*)""|(\S+)").Cast<Match>()
+            .Select(t => t.Groups[1].Success ? t.Groups[1].Value : t.Groups[2].Success ? t.Groups[2].Value : t.Groups[3].Value).ToList();
+        string[] pathSwitches = { "-path", "-literalpath", "-destination", "-name" };
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            string t = tokens[i];
+            if (t.StartsWith("-", StringComparison.Ordinal) || (t.StartsWith("/", StringComparison.Ordinal) && t.Length <= 3))
+            {
+                // A switch with a value that is not a path: skip the value too.
+                if (!pathSwitches.Contains(t.ToLowerInvariant()) && !t.Contains(':') && i + 1 < tokens.Count
+                    && Regex.IsMatch(t, "^-(ItemType|ErrorAction|Filter|Include|Exclude|Depth|Encoding|Value|Force)$", RegexOptions.IgnoreCase)
+                    && !t.Equals("-Force", StringComparison.OrdinalIgnoreCase))
+                    i++;
+                continue;
+            }
+            if (t.StartsWith("$", StringComparison.Ordinal) || t == "|") continue;
+            result.Add(t);
+        }
+        return result;
+    }
+
+    /// <summary>"the file proba.txt in the folder Nemoviz CC", as far as the disk can tell.</summary>
+    private string Item(string path, bool folderKnown = false)
+    {
+        string full;
+        try { full = Path.IsPathRooted(path) ? path : Path.Combine(_project, path); } catch (ArgumentException) { return path; }
+        string name = Path.GetFileName(full.TrimEnd('\\', '/')), dir = Path.GetFileName(Path.GetDirectoryName(full.TrimEnd('\\', '/')) ?? "");
+        if (name.Length == 0) return path;
+        if (folderKnown) return _loc.Format("perm.item.newFolder", name, dir);
+        if (Directory.Exists(full)) return _loc.Format("perm.item.folder", name, dir);
+        if (File.Exists(full)) return _loc.Format("perm.item.file", name, dir);
+        return _loc.Format("perm.item.plain", name, dir);
     }
 
     /// <summary>The text of the wider choice, from Claude Code's suggestion; null when there is none.</summary>
