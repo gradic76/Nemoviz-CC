@@ -221,6 +221,8 @@
   "hmenu.open": "Open: {0}",
   "hmenu.openFolder": "Open folder: {0}",
   "hmenu.show": "Show in Explorer: {0}",
+  "hmenu.openLink": "Open link: {0}",
+  "hmenu.copyLink": "Copy link: {0}",
   "speak.copied": "Copied.",
   "speak.saved": "Saved.",
   "save.title": "Save message",
@@ -264,6 +266,7 @@
   "imenu.attach": "Attach &files…\tCtrl+U",
   "imenu.remove": "Remove attachment: {0}",
   "imenu.removeAll": "&Remove all attachments",
+  "imenu.removeLast": "Remove the last attachment\tCtrl+Shift+U",
   "speak.attached": "Attached: {0}. Attachments: {1}.",
   "speak.attachRemoved": "Removed: {0}. Attachments left: {1}.",
   "speak.attachCleared": "Attachments removed.",
@@ -408,6 +411,6 @@
   "dialog.pickFolder": "Choose the project folder",
 
   "help.keys.title": "Keyboard shortcuts",
-  "help.keys": "Enter: send.\nShift+Enter: new line.\nAlt+Enter or Alt+click on Send: queue (sent when the current answer finishes).\nAlt+1 … Alt+0: speak one of the last ten messages (Alt+1 is the latest).\nIn History: H jumps to the next message, Shift+H to the previous one.\nTab / Shift+Tab: next / previous field or button.\nAlt+H: History. Alt+E: Edit (your message). Alt+L: Live.\nThe Live field speaks only while it has the focus.\nF1: help. F5: the project's program.\nF2 or File, Settings: theme, language, text size in Message, Live and History, sounds, speaking sent messages and answers, instructions for Claude.",
+  "help.keys": "Enter: send.\nShift+Enter: new line.\nAlt+Enter or Alt+click on Send: queue (sent when the current answer finishes).\nAlt+1 … Alt+0: speak one of the last ten messages (Alt+1 is the latest).\nIn History: H jumps to the next message, Shift+H to the previous one.\nTab / Shift+Tab: next / previous field or button.\nAlt+H: History. Alt+E: Edit (your message). Alt+L: Live.\nThe Live field speaks only while it has the focus.\nCtrl+U: attach files. Ctrl+Shift+U: remove the last attachment.\nApplications key in History: copy, save, links, code and files from the message.\nF1: help. F5: the project's program.\nF2 or File, Settings: theme, language, text size in Message, Live and History, sounds, speaking sent messages and answers, instructions for Claude.",
   "help.about": "{0} {1}\nA screen-reader-friendly window for Claude Code.\n\nDesign and project: Nemoguća vizija\nCoding: Claude (Anthropic)\nLicense: MIT. nvdaControllerClient.dll: LGPL 2.1 (NV Access).\n\nSettings: {2}\nClaude Code: {3}"
 }

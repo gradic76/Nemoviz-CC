@@ -130,6 +130,18 @@ internal sealed partial class MainWindow
                 list.Add(new(_loc.Format("hmenu.copyCode", MenuLabel(c)), () => Copy(c)));
         }
 
+        var links = LinksIn(e.Text);
+        if (links.Count > 0)
+        {
+            list.Add(null);
+            foreach (var l in links)
+            {
+                string label = MenuLabel(Regex.Replace(l, @"^(https?|ftp)://(www\.)?", "", RegexOptions.IgnoreCase));
+                list.Add(new(_loc.Format("hmenu.openLink", label), () => OpenPath(l)));
+                list.Add(new(_loc.Format("hmenu.copyLink", label), () => Copy(l)));
+            }
+        }
+
         var paths = PathsIn(e.Text);
         if (paths.Count > 0)
         {
@@ -149,6 +161,43 @@ internal sealed partial class MainWindow
         }
         return list;
     }
+
+    private static readonly Regex WebLink = new(@"(?:(?:https?|ftp)://|www\.)[^\s<>""'`]+", RegexOptions.IgnoreCase);
+
+    /// <summary>Web links in the whole message, at most ten. Where a link ends follows GitHub's
+    /// autolink rules (2026-12-12): punctuation at the end is the sentence's, not the link's, and a
+    /// closing bracket without its opening one belongs to the text around it.</summary>
+    internal static List<string> LinksIn(string text)
+    {
+        var found = new List<string>();
+        foreach (Match m in WebLink.Matches(text))
+        {
+            string link = m.Value;
+            while (link.Length > 0)
+            {
+                char last = link[link.Length - 1];
+                if ("?!.,:;*_~'\"".IndexOf(last) >= 0) { link = link.Substring(0, link.Length - 1); continue; }
+                if ((last == ')' && link.Count(ch => ch == ')') > link.Count(ch => ch == '('))
+                    || (last == ']' && link.Count(ch => ch == ']') > link.Count(ch => ch == '['))
+                    || (last == '}' && link.Count(ch => ch == '}') > link.Count(ch => ch == '{')))
+                { link = link.Substring(0, link.Length - 1); continue; }
+                break;
+            }
+            if (link.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) link = "https://" + link;
+            // A bare scheme or a "www." with nothing after it is not a link.
+            if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) || uri.Host.IndexOf('.') < 0) continue;
+            if (!found.Contains(link, StringComparer.OrdinalIgnoreCase)) found.Add(link);
+            if (found.Count >= 10) break;
+        }
+        return found;
+    }
+
+    /// <summary>Told to Claude on every start, so links, paths and commands come out one to a line and
+    /// the menu finds them whole (author, 2026-12-12).</summary>
+    private const string LinkNote =
+        "Put every web link and every file or folder path on a line of its own, with nothing else on that line: no quotes, " +
+        "brackets or punctuation around or after it. Put each command the user may run (cmd, PowerShell) in a code block " +
+        "of its own that holds only that command. The window offers these in its context menu to open or copy.";
 
     /// <summary>Paths written in the message that exist now, longest match first, at most eight.</summary>
     private static List<string> PathsIn(string text)

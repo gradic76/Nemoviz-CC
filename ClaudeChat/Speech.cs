@@ -14,6 +14,31 @@ public interface ISpeech
 
 public static class SpeechFactory
 {
+    private const int ChunkLength = 1000;
+
+    /// <summary>A long text in pieces of about a thousand characters, cut at a paragraph, line or
+    /// sentence. JAWS fell over once while a long answer was handed to it in one call (author,
+    /// 2026-12-12); whether that was the cause is not proven, pieces are the careful way anyway.</summary>
+    public static System.Collections.Generic.List<string> Chunks(string text)
+    {
+        var pieces = new System.Collections.Generic.List<string>();
+        string rest = text.Trim();
+        while (rest.Length > ChunkLength)
+        {
+            int cut = -1;
+            foreach (var sep in new[] { "\n\n", "\n", ". ", "? ", "! ", "; ", ", ", " " })
+            {
+                int at = rest.LastIndexOf(sep, ChunkLength, StringComparison.Ordinal);
+                if (at > ChunkLength / 3) { cut = at + sep.Length; break; }
+            }
+            if (cut <= 0) cut = ChunkLength;
+            pieces.Add(rest.Substring(0, cut).Trim());
+            rest = rest.Substring(cut).TrimStart();
+        }
+        if (rest.Length > 0) pieces.Add(rest);
+        return pieces;
+    }
+
     /// <summary>"auto" tries JAWS first (the primary reader), then NVDA.</summary>
     public static ISpeech Create(string setting)
     {
@@ -72,7 +97,9 @@ internal sealed class JawsSpeech : ISpeech
             if (api == null) return false;
             // The return value is not reliable across JAWS versions (JAWS speaks and still
             // reports false or nothing); a call that does not throw counts as spoken.
-            api.SayString(text, interrupt);
+            // Long text goes in pieces; only the first may cut off what is being said.
+            bool first = true;
+            foreach (var piece in SpeechFactory.Chunks(text)) { api.SayString(piece, first && interrupt); first = false; }
             return true;
         }
         catch { _api = null; return false; }
@@ -104,7 +131,9 @@ internal sealed class NvdaSpeech : ISpeech
         {
             if (nvdaController_testIfRunning() != 0) return false;
             if (interrupt) nvdaController_cancelSpeech();
-            return nvdaController_speakText(text) == 0;
+            bool ok = true;
+            foreach (var piece in SpeechFactory.Chunks(text)) ok &= nvdaController_speakText(piece) == 0;
+            return ok;
         }
         catch { return false; }
     }

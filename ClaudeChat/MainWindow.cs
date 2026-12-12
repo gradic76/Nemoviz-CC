@@ -963,6 +963,12 @@ internal sealed partial class MainWindow
                     AttachWithDialog();
                     return true;
                 }
+                if (focus == _input && vk == 'U' && ctrl && shift) // Ctrl+Shift+U = take the last attachment off again
+                {
+                    if (_attachments.Count == 0) Win32.MessageBeep(0);
+                    else RemoveAttachment(_attachments[_attachments.Count - 1]);
+                    return true;
+                }
                 if (vk == Win32.VK_ESCAPE)
                 {
                     // In the reader Escape closes it. In the main window it does nothing:
@@ -1410,7 +1416,7 @@ internal sealed partial class MainWindow
         }
         else startNote = _loc["history.new"];
         // The window's own note, then the chat's instructions (New chat), on every start.
-        string prompt = (SystemPromptForWindow + "\n\n" + ChromeNote + "\n\n" + PermissionNote).Trim();
+        string prompt = (SystemPromptForWindow + "\n\n" + ChromeNote + "\n\n" + PermissionNote + "\n\n" + LinkNote).Trim();
         var meta = wantNew ? _pendingMeta : resumeId != null && _state.Conversations.TryGetValue(resumeId, out var m) ? m : null;
         if (!string.IsNullOrWhiteSpace(meta?.Instructions)) prompt = (prompt + "\n\n" + meta!.Instructions).Trim();
         if (prompt.Length > 0) { args.Add("--append-system-prompt"); args.Add(prompt); }

@@ -100,7 +100,10 @@ internal sealed partial class MainWindow
             null,
             new(_loc["imenu.attach"], AttachWithDialog),
         };
-        foreach (var path in _attachments.ToList())
+        // The last one by its shortcut (Ctrl+Shift+U, author 2026-12-12), each of the others by name.
+        if (_attachments.Count > 0)
+            list.Add(new(_loc["imenu.removeLast"], () => RemoveAttachment(_attachments[_attachments.Count - 1])));
+        foreach (var path in _attachments.Take(_attachments.Count - 1).ToList())
             list.Add(new(_loc.Format("imenu.remove", MenuLabel(Path.GetFileName(path))), () => RemoveAttachment(path)));
         if (_attachments.Count > 1)
             list.Add(new(_loc["imenu.removeAll"], () => { _attachments.Clear(); AttachmentsChanged(_loc["speak.attachCleared"]); }));
