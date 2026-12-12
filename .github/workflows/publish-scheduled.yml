@@ -1,0 +1,46 @@
+# Publishes a release prepared as a draft, at a set time (GitHub has no scheduled release of its own).
+# Set the tag and the time below for each release; the draft carries the installer, the portable zip
+# and the notes. A run without a matching draft does nothing, so the yearly repeat of the date is harmless.
+# Manual run: Actions > Publish scheduled release > Run workflow (dry_run shows what would happen).
+name: Publish scheduled release
+
+on:
+  schedule:
+    # 00:05 on 16 December 2026, Croatian time (CET = UTC+1). GitHub may start it some minutes late.
+    - cron: '5 23 15 12 *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report, do not publish'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: v0.1.6
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null || echo missing)
+          echo "Release $TAG: draft=$draft"
+          if [ "$draft" != "true" ]; then
+            echo "Nothing to publish."
+            exit 0
+          fi
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: would publish $TAG now."
+            exit 0
+          fi
+          gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+          echo "Published $TAG."
